@@ -14,6 +14,11 @@ app = FastAPI()
 class AnalysisRequest(BaseModel):
     ingredients: str
 
+class EmailDraftRequest(BaseModel):
+    product_name: str
+    company: str
+    flagged_ingredients: list[str]
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -52,3 +57,26 @@ Only respond with the JSON, nothing else."""
     text = text.strip()
     result = json.loads(text)
     return result
+
+@app.post("/draft-email")
+def draft_manufacturer_email(request: EmailDraftRequest):
+    message = client.messages.create(
+        model="claude-haiku-4-5",
+        max_tokens=1024,
+        messages=[
+            {
+                "role": "user",
+                "content": f"""You are writing a professional email to a food manufacturer asking about the halal status of their ingredients.
+
+Product: {request.product_name}
+Company: {request.company}
+Flagged ingredients that need clarification: {', '.join(request.flagged_ingredients)}
+
+Write a polite, professional email asking the manufacturer to clarify the source and processing of the flagged ingredients. The email should explain we are a halal food verification service.
+
+Respond with only the email body, no subject line."""
+            }
+        ]
+    )
+    
+    return {"email_body": message.content[0].text}
