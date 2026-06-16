@@ -19,6 +19,10 @@ class EmailDraftRequest(BaseModel):
     company: str
     flagged_ingredients: list[str]
 
+class EmailReplyRequest(BaseModel):
+    email_body: str
+    product_name: str
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -80,3 +84,40 @@ Respond with only the email body, no subject line."""
     )
     
     return {"email_body": message.content[0].text}
+
+@app.post("/parse-reply")
+def parse_manufacturer_reply(request: EmailReplyRequest):
+    message = client.messages.create(
+        model="claude-haiku-4-5",
+        max_tokens=512,
+        messages=[
+            {
+                "role": "user",
+                "content": f"""You are analyzing a manufacturer's email reply regarding the halal status of their product.
+
+Product: {request.product_name}
+Manufacturer's reply: {request.email_body}
+
+Based on the reply, determine the halal verdict.
+
+Respond in this exact JSON format:
+{{
+    "verdict": "HALAL" or "HARAM" or "DOUBTFUL",
+    "reason": "brief explanation of why based on their reply"
+}}
+
+Only respond with the JSON, nothing else."""
+            }
+        ]
+    )
+
+    text = message.content[0].text.strip()
+    if text.startswith("```json"):
+        text = text[7:]
+    if text.startswith("```"):
+        text = text[3:]
+    if text.endswith("```"):
+        text = text[:-3]
+    text = text.strip()
+    result = json.loads(text)
+    return result
