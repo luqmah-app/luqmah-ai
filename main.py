@@ -17,9 +17,6 @@ app = FastAPI()
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-class AnalysisRequest(BaseModel):
-    ingredients: str
-
 class EmailReplyRequest(BaseModel):
     email_body: str
     product_name: str
@@ -27,42 +24,6 @@ class EmailReplyRequest(BaseModel):
 @app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok"}
-
-@app.post("/analyze")
-@limiter.limit("30/minute")
-def analyze_ingredients(request: Request, body: AnalysisRequest):
-    message = client.messages.create(
-        model="claude-haiku-4-5",
-        max_tokens=1024,
-        messages=[
-            {
-                "role": "user",
-                "content": f"""You are a halal food expert. Analyze these ingredients and determine if the product is halal, haram, or doubtful.
-
-Ingredients: {body.ingredients}
-
-Respond in this exact JSON format:
-{{
-    "verdict": "HALAL" or "HARAM" or "DOUBTFUL",
-    "reason": "brief explanation",
-    "flagged_ingredients": ["list", "of", "concerning", "ingredients"]
-}}
-
-Only respond with the JSON, nothing else."""
-            }
-        ]
-    )
-
-    text = message.content[0].text.strip()
-    if text.startswith("```json"):
-        text = text[7:]
-    if text.startswith("```"):
-        text = text[3:]
-    if text.endswith("```"):
-        text = text[:-3]
-    text = text.strip()
-    result = json.loads(text)
-    return result
 
 @app.post("/parse-reply")
 @limiter.limit("10/minute")
