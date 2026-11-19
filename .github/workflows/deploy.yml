@@ -17,7 +17,7 @@ jobs:
           HOST: vps-64211b54.vps.ovh.us
         run: |
           echo "key length: ${#SSH_KEY}, known_hosts length: ${#KNOWN_HOSTS}"
-          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
+          if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then echo "::error::DEPLOY_SSH_KEY or DEPLOY_KNOWN_HOSTS is missing from this repo's Actions secrets"; exit 1; fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
